@@ -2,13 +2,15 @@ import Order from '../models/Order.js';
 
 export const createOrder = async (req, res) => {
   try {
-    const { items, totalAmount, deliveryAddress } = req.body;
+    const { items, totalAmount, deliveryAddress, paymentMethod = 'Cash on Delivery' } = req.body;
     const order = await Order.create({
       userId: req.user._id,
       items,
       totalAmount,
       deliveryAddress,
-      paymentStatus: 'paid',
+      paymentMethod,
+      paymentStatus: paymentMethod === 'Cash on Delivery' ? 'pending' : 'paid',
+      orderStatus: 'Order Received',
     });
     const io = req.app.get('io');
     if (io) {

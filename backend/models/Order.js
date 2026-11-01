@@ -28,6 +28,11 @@ const orderSchema = new mongoose.Schema({
     state: String,
     zip: String,
   },
+  paymentMethod: {
+    type: String,
+    enum: ['Cash on Delivery', 'UPI', 'Card', 'Net Banking'],
+    default: 'Cash on Delivery',
+  },
   paymentId: String,
   orderId: String,
 }, { timestamps: true });

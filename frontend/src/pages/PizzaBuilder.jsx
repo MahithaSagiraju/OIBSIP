@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, ChevronLeft, ShoppingCart, Check, Pizza } from 'lucide-react';
+import { ChevronRight, ChevronLeft, ShoppingCart, Check, Pizza, Sparkles } from 'lucide-react';
 import { bases, sauces, cheeses, veggies, meats } from '../utils/pizzaData';
 import { useCart } from '../context/CartContext';
+import { pizzaAPI } from '../services/api';
 import { formatPrice } from '../utils/formatPrice';
 import toast from 'react-hot-toast';
 
@@ -10,8 +12,33 @@ const steps = ['Base', 'Sauce', 'Cheese', 'Veggies', 'Meat'];
 
 export default function PizzaBuilder() {
   const { addToCart } = useCart();
+  const [searchParams] = useSearchParams();
+  const pizzaId = searchParams.get('pizza');
+  const [selectedPizza, setSelectedPizza] = useState(null);
+  const [isCustomMode, setIsCustomMode] = useState(!pizzaId);
   const [step, setStep] = useState(0);
   const [custom, setCustom] = useState({ base: null, sauce: null, cheese: null, veggies: [], meats: [] });
+
+  useEffect(() => {
+    if (!pizzaId) {
+      setSelectedPizza(null);
+      setIsCustomMode(true);
+      return;
+    }
+
+    const loadPizza = async () => {
+      try {
+        const { data } = await pizzaAPI.get(pizzaId);
+        setSelectedPizza(data.pizza);
+        setIsCustomMode(false);
+      } catch {
+        setSelectedPizza(null);
+        setIsCustomMode(true);
+      }
+    };
+
+    loadPizza();
+  }, [pizzaId]);
 
   const toggleVeggie = (name) => {
     setCustom((prev) => ({
@@ -38,6 +65,18 @@ export default function PizzaBuilder() {
   const totalPrice = basePrice + extrasPrice;
 
   const handleAddToCart = async () => {
+    if (!isCustomMode) {
+      if (!selectedPizza) return;
+      await addToCart({
+        pizzaId: selectedPizza._id,
+        name: selectedPizza.name,
+        quantity: 1,
+        price: Number(selectedPizza.price),
+      });
+      toast.success(`${selectedPizza.name} added to cart!`);
+      return;
+    }
+
     if (!custom.base || !custom.sauce || !custom.cheese) {
       toast.error('Please select base, sauce, and cheese');
       return;
@@ -83,6 +122,43 @@ export default function PizzaBuilder() {
       })}
     </div>
   );
+
+  if (!isCustomMode && selectedPizza) {
+    return (
+      <div className="py-24">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="glass-card overflow-hidden">
+            <div className="grid md:grid-cols-2">
+              <div className="relative min-h-[280px]">
+                <img src={selectedPizza.image || 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=600&q=80'} alt={selectedPizza.name} className="w-full h-full object-cover" />
+                {selectedPizza.isOffer && (
+                  <span className="absolute top-4 left-4 bg-primary text-white px-3 py-1 rounded-full text-sm font-bold">{selectedPizza.offerLabel || 'Offer'}</span>
+                )}
+              </div>
+              <div className="p-8 flex flex-col justify-center">
+                <div className="flex items-center gap-2 text-primary text-sm font-medium mb-3"><Sparkles className="w-4 h-4" /> Recommended for you</div>
+                <h1 className="text-4xl font-bold mb-3">{selectedPizza.name}</h1>
+                <p className="text-gray-400 mb-6">{selectedPizza.description}</p>
+                <div className="flex items-center gap-3 mb-6">
+                  <span className="text-3xl font-bold text-primary">₹{selectedPizza.price}</span>
+                  {selectedPizza.originalPrice && <span className="text-gray-500 line-through text-lg">₹{selectedPizza.originalPrice}</span>}
+                </div>
+                <div className="flex flex-wrap gap-3 mb-6">
+                  {(selectedPizza.ingredients || []).map((ingredient) => (
+                    <span key={ingredient} className="px-3 py-1 rounded-full bg-white/5 text-gray-300 text-sm border border-white/10">{ingredient}</span>
+                  ))}
+                </div>
+                <div className="flex gap-3">
+                  <button onClick={handleAddToCart} className="btn-primary flex items-center gap-2"><ShoppingCart className="w-5 h-5" /> Add to Cart</button>
+                  <Link to="/builder" onClick={() => setIsCustomMode(true)} className="btn-outline">Build Your Own</Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="py-24">

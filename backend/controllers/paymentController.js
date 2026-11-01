@@ -61,6 +61,7 @@ export const verifyPayment = async (req, res) => {
       paymentStatus: 'paid',
       orderStatus: 'Order Received',
       deliveryAddress: deliveryAddress || {},
+      paymentMethod: 'UPI',
       paymentId: razorpay_payment_id,
       orderId: razorpay_order_id,
     });
